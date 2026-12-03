@@ -14,6 +14,14 @@
         </button>
       </div>
     </header>
+    <!-- 水质监测 → 采样校准核验（溶氧采纳回执）入口 -->
+    <div v-if="meta.key === 'water_quality'" class="do-verify-entry-banner" data-testid="goto-do-verify">
+      <div class="do-verify-entry-text">
+        <strong>采样校准核验 · 溶氧采纳回执</strong>
+        <span>样本按实际采样时间核验同一仪器的校准有效性；确认低氧结论前先取得落库回执，追溯更正不改写原凭据。</span>
+      </div>
+      <RouterLink class="btn primary" to="/sampling-verify">进入采样校准核验台</RouterLink>
+    </div>
     <!-- 跨模块数据看板: 仅特定模块展示 -->
     <div v-if="meta.key === 'station_register'" class="dashboard-panel">
       <h3 class="dash-title">海洋监测数据看板</h3>
@@ -174,6 +182,7 @@ const {
   openCreate,
   submitCreate,
   runAction,
+  reload,
 } = useWorkbench(props.moduleKey)
 </script>
 
@@ -315,5 +324,35 @@ const {
 .cross-links-cell .cross-link-tag {
   display: block;
   margin: 1px 0;
+}
+.do-verify-entry-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  background: linear-gradient(135deg, #eef7f0 0%, #e3f0e8 100%);
+  border: 1px solid #9cc7a8;
+  border-radius: 10px;
+  padding: 14px 18px;
+  margin-bottom: 16px;
+}
+.do-verify-entry-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: #344e40;
+  max-width: 760px;
+  line-height: 1.6;
+}
+.do-verify-entry-text strong {
+  font-size: 15px;
+  color: #163e32;
+}
+.do-verify-entry-banner .btn {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
 }
 </style>

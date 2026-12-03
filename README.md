@@ -11,14 +11,18 @@
 .
 ├── frontend/                 Vue 3 + Vite + TypeScript 前端
 │   ├── src/views/WorkbenchView.vue|tsx  全部模块共享工作台
+│   ├── src/views/DoVerifyView.vue      采样校准核验台（回执/三账详情/双入口办理）
 │   ├── src/data/modules.ts              18个业务模块配置
-│   ├── src/api/              统一请求封装
+│   ├── src/api/              统一请求封装（含 do-verify.ts）
 │   └── vite.config.ts        dev server 配置（open: false）
 ├── backend/                  FastAPI（Python） 后端
 │   ├── app/routers/resource.py  通用查询/导出/登记/动作接口
+│   ├── app/routers/do_verify.py  采样校准核验/回执/判定/复测专用接口
 │   ├── app/services/<key>.py    每个模块独立领域逻辑
+│   ├── app/services/do_verify.py 时间窗适用性、回执快照、双入口仲裁、更正/复测
 │   ├── app/services/base.py     共享服务骨架
-│   └── app/store.py          内存数据仓库与示例数据
+│   ├── app/store.py          SQLite 持久化数据仓库与示例数据
+│   └── scripts/verify_do_scenario.py  场景验收脚本（51 项核对）
 ├── .gitignore
 └── docker-compose.yml
 ```
@@ -68,6 +72,30 @@ npm run dev
 | 模型模拟 | `model_simulation` | 模拟记录 | 模拟主题、模型类型、输入参数 |
 | 评价报告 | `assessment_report` | 报告档案 | 报告标题、监测周期、评价海域 |
 | 协作单位 | `cooperation_unit` | 协作档案 | 单位名称、协作内容、协作周期 |
+
+## 采样校准核验（溶氧采纳回执）
+
+水质样本在确认低氧结论前，必须先通过「采样时仪器校准核验」并取得**溶氧采纳回执**。该能力是跨 `water_quality`、`data_calibration`、`equipment_deploy` 的专用工作流，前端入口为左侧导航「采样校准核验」（路由 `/sampling-verify`，水质监测页顶部也有入口横幅），后端接口前缀 `/api/do-verify`（OpenAPI 见 `/docs`）。
+
+核心规则（全部在 `backend/app/services/do_verify.py` 内实现）：
+
+- **适用性看实际采样时间**：校准记录必须满足 `生效时间 ≤ 采样时间 < 失效时间`；`2026-12-03 08:00` 的样本不能沿用当天 `10:00` 才生效的校准（`CAL-DO3-20261203-1000`）。
+- **仪器严格同号**：只匹配样本所用仪器（如 `DO-3`）的校准；同站另一台仪器 `DO-2` 校准通过（`CAL-DO2-20261201`，覆盖 8 点）也不能替 DO-3 样本取得采纳资格。
+- **回执快照不可变**：签发回执 `RCP-<样本号>` 时冻结当时采用的校准记录快照与实际采用的溶氧读数；DO-3 的追溯更正 `CAL-DO3-CORR-20261203` 只新增更正校准记录，不覆盖 `RCP-WQ17` 与原凭据 `CAL-DO3-20261128`。
+- **低氧判定双入口仲裁**：`HD-WQ17` 凭 `RCP-WQ17` 发出后处于「已发出」；原班入口（陆澄）与接班入口（李渡）提交办结时在同一写事务内按落库状态原子仲裁，仅一方完成本轮，另一方收到 `conflict` 并看到已由谁、在何时办完。接班人可按 `wq_17` / `RCP-WQ17` / `HD-WQ17` 同一编号查询已落库回执后继续办理。
+- **复测按原回执办理**：接班登记的同批复测 `RT-WQ17`（责任方：接班值班组李渡）锚定 `RCP-WQ17` 与原校准 `CAL-DO3-20261128`，不得改用更正后校准。
+- **详情三账核对**：`GET /api/do-verify/detail/{code}` 聚合样本、回执、原校准（含快照）、追溯更正、判定单、复测与核验记录，并返回 `reconciliation.consistent`；重开办理详情页不会因更正记录而把原结论配到新校准上。
+
+种子场景（首次启动自动建库）：黄海监测站A1 同站两台溶氧仪 `DO-3`、`DO-2`；`wq_17`（DO-3，2026-12-02 08:10，DO 2.90mg/L）已有回执 `RCP-WQ17`、在办判定 `HD-WQ17`、接班复测 `RT-WQ17` 与 DO-3 追溯更正。验收脚本会新报两个 `2026-12-03 08:00` 样本（DO-3 的 `wq_18` 被拒、DO-2 的 `wq_19` 出回执），并跑完两种提交顺序与真并发仲裁。
+
+```bash
+# 先启动后端（默认 127.0.0.1:8000），然后：
+cd backend
+.venv/bin/python -I scripts/verify_do_scenario.py            # 51 项 HTTP 核对
+BASE_URL=http://127.0.0.1:8000 .venv/bin/python -I scripts/verify_do_scenario.py
+```
+
+脚本开始/结束会调用 `POST /api/do-verify/dev/reset` 把工作流集合复位为种子初始状态，可重复执行；完整运行记录见 `backend/scripts/verify_report.log`。
 
 ## 约定
 

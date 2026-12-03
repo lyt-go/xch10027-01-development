@@ -37,7 +37,9 @@ class Store:
             records = self.read(db, module)
             token = self.active.set((db, module, records))
             try:
-                yield
+                # 产出事务内的记录列表：调用方直接修改该列表即可在退出时整体落库；
+                # 旧用法 `with store.edit(module):` 不接收 yielded 值，仍然兼容。
+                yield records
                 db.execute(
                     "UPDATE modules SET records=? WHERE name=?",
                     (json.dumps(records, ensure_ascii=False), module),

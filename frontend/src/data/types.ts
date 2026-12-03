@@ -1,4 +1,49 @@
 /** 海洋监测数据看板、赤潮预警、站点地图等前端组件的类型定义 */
+
+/** 通用表格行：后端记录以中文字段名作为键的字典结构 */
+export type EntryRow = {
+  id: number
+  status?: string
+  pending?: boolean
+  abnormal?: boolean
+  [key: string]: any
+}
+
+/** 统一分页响应 */
+export type PageResult<T = EntryRow> = {
+  items: T[]
+  total: number
+  page: number
+  size: number
+}
+
+/** 统一动作响应 */
+export type ActionResult = {
+  ok: boolean
+  message: string
+  entry?: EntryRow | null
+}
+
+/** 运营概览响应 */
+export type OverviewResult = {
+  cards: { label: string; value: number }[]
+  modules: { name: string; created: number; pending: number; abnormal: number }[]
+}
+
+/** 工作台模块元数据（与 src/data/modules.ts 的配置对应） */
+export type ModuleMeta = {
+  key: string
+  name: string
+  entity: string
+  desc: string
+  fields: string[]
+  statuses: string[]
+  actions: string[]
+  hold: unknown
+  actionTargets: Record<string, string>
+  metrics: string[]
+}
+
 export type DashboardData = {
   system: string
   version: string
